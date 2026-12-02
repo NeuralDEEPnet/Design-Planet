@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Brief, Brand, LandingPage, SeoPlan, Message, Asset, PageSection, Theme, Project } from '@/types';
 import { useProjects } from '@/hooks/useProjects';
-import { loadApiKey, saveApiKey, loadTheme, saveTheme } from '@/services/storage';
+import { loadAiSettings, saveAiSettings, loadTheme, saveTheme, type AiSettings } from '@/services/storage';
 import { createGeminiProvider } from '@/services/gemini';
+import { createOpenAiProvider } from '@/services/openai';
 import type { AiProvider } from '@/services/ai';
 import { friendlyAiError } from '@/services/ai';
 import { runLaunchPipeline, initialPipeline } from '@/services/launchKit';
@@ -31,11 +32,14 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'assets', label: 'Assets' },
 ];
 
-const envKey = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? '';
+const envKeys = {
+  geminiKey: (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? '',
+  openaiKey: (import.meta.env.VITE_OPENAI_API_KEY as string | undefined) ?? '',
+};
 
 export default function App() {
   const { projects, active, activeId, select, update, create, clone, remove, persistence } = useProjects();
-  const [apiKey, setApiKey] = useState<string>(() => loadApiKey() || envKey);
+  const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings(envKeys));
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [tab, setTab] = useState<Tab>('brief');
   const [view, setView] = useState<'project' | 'new'>(activeId ? 'project' : 'new');
@@ -69,11 +73,12 @@ export default function App() {
 
   const ai: AiProvider | null = useMemo(() => {
     try {
-      return apiKey ? createGeminiProvider(apiKey) : null;
+      if (aiSettings.provider === 'openai') return aiSettings.openaiKey ? createOpenAiProvider(aiSettings.openaiKey) : null;
+      return aiSettings.geminiKey ? createGeminiProvider(aiSettings.geminiKey) : null;
     } catch {
       return null;
     }
-  }, [apiKey]);
+  }, [aiSettings]);
   const hasKey = Boolean(ai);
 
   const patch = useCallback(
@@ -197,7 +202,7 @@ export default function App() {
   const pipelineVisible = active && (launching || launchError || active.pipeline.some((s) => s.status === 'running' || s.status === 'failed'));
 
   return (
-    <div className="h-full flex bg-bg text-fg">
+    <div className="aurora h-full flex bg-bg text-fg">
       <Sidebar
         projects={projects}
         activeId={view === 'project' ? activeId : null}
@@ -212,7 +217,7 @@ export default function App() {
         onClose={() => setSidebarOpen(false)}
       />
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 shrink-0 border-b border-line bg-surface/80 backdrop-blur flex items-center gap-3 px-4">
+        <header className="h-14 shrink-0 border-b border-line glass flex items-center gap-3 px-4">
           <button className="md:hidden p-2 -ml-2 text-muted" onClick={() => setSidebarOpen(true)} aria-label="Open projects">
             <MenuIcon className="w-5 h-5" />
           </button>
@@ -236,22 +241,47 @@ export default function App() {
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6">
           {view === 'new' || !active ? (
-            <div className="max-w-3xl mx-auto">
-              <div className="flex items-start gap-4 mb-6">
-                <StudioMark className="w-14 h-14 shrink-0" />
-                <div>
-                  <h2 className="text-2xl font-bold text-fg">Brief in. Launch kit out.</h2>
-                  <p className="text-sm text-muted mt-1 max-w-xl">
-                    Describe the product once. The crew writes the brand, designs the logo and hero, builds a landing page and puts SEO on cruise control. Everything is editable, and everything exports.
+            <div className="max-w-4xl mx-auto">
+              <section className="relative text-center pt-6 md:pt-12 pb-8">
+                <StudioMark className="w-16 h-16 mx-auto float-y drop-shadow-[0_0_30px_rgba(56,189,248,.45)]" />
+                <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-line glass px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-muted">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 rave-pulse" aria-hidden="true" />
+                  {hasKey ? `Crew online · ${aiSettings.provider === 'openai' ? 'OpenAI' : 'Gemini'}` : 'Six agents · one brief'}
+                </span>
+                <h2 className="mt-4 text-4xl md:text-6xl font-bold tracking-tight text-fg leading-[1.05]">
+                  Brief in. <span className="rave-gradient-text">Launch kit out.</span>
+                </h2>
+                <p className="text-base md:text-lg text-muted mt-4 max-w-2xl mx-auto">
+                  Describe the product once. A crew of AI design agents writes the brand, designs the logo and hero, builds the landing page and puts SEO on cruise control. Everything is editable. Everything exports.
+                </p>
+                {!hasKey && (
+                  <p className="text-xs text-amber-400 mt-3">
+                    No AI key yet. Explore the sample project in the sidebar, or <button className="underline" onClick={() => setShowSettings(true)}>add an OpenAI or Gemini key</button> to launch your own.
                   </p>
-                  {!hasKey && (
-                    <p className="text-xs text-amber-400 mt-2">
-                      No Gemini key yet. You can explore the sample project in the sidebar, or <button className="underline" onClick={() => setShowSettings(true)}>add a key</button> to launch your own.
-                    </p>
-                  )}
-                </div>
-              </div>
+                )}
+              </section>
+
+              <ul className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8" aria-label="The crew">
+                {agents.map((a) => {
+                  const Icon = a.icon;
+                  return (
+                    <li key={a.id} className="crew-card glass border border-line rounded-xl p-3 flex items-start gap-3 text-left">
+                      <span className="shrink-0 w-9 h-9 rounded-lg grid place-items-center bg-accent/10 text-accent"><Icon className="w-5 h-5" /></span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-fg truncate">{a.name}</span>
+                        <span className="block text-[11px] uppercase tracking-wider text-muted">{a.planet}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="rave-border rounded-2xl glass p-3 md:p-5">
               <BriefForm submitLabel="Launch" hasKey={hasKey} onSubmit={onNewBrief} onNeedKey={() => setShowSettings(true)} busy={launching} />
+              </div>
+              <p className="text-center text-[11px] text-muted mt-8 mb-2">
+                Designed by <a href="https://neuraldeep.net" target="_blank" rel="noreferrer" className="font-semibold tracking-wide text-fg hover:text-accent">Neural Deep Net</a> · Malta
+              </p>
             </div>
           ) : (
             <div className="space-y-4 h-full flex flex-col">
@@ -326,7 +356,7 @@ export default function App() {
         </div>
       </main>
 
-      {showSettings && <SettingsModal apiKey={apiKey} onSave={(k) => { setApiKey(k); saveApiKey(k); }} onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsModal settings={aiSettings} onSave={(next) => { setAiSettings(next); saveAiSettings(next); }} onClose={() => setShowSettings(false)} />}
       {confirmDelete && (
         <Modal
           title="Delete project"

@@ -57,6 +57,42 @@ export const saveApiKey = (key: string): void => {
   }
 };
 
+export type ProviderId = 'openai' | 'gemini';
+export interface AiSettings {
+  provider: ProviderId;
+  openaiKey: string;
+  geminiKey: string;
+}
+
+const OPENAI_KEY_KEY = 'airave.openaiKey';
+const PROVIDER_KEY = 'airave.provider';
+
+const setOrRemove = (key: string, value: string) => {
+  if (value) safeSet(key, value);
+  else {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }
+};
+
+/** Defaults to OpenAI when an OpenAI key exists, so ChatGPT API credits get used first. */
+export function loadAiSettings(env: { openaiKey?: string; geminiKey?: string } = {}): AiSettings {
+  const openaiKey = safeGet(OPENAI_KEY_KEY) || env.openaiKey || '';
+  const geminiKey = loadApiKey() || env.geminiKey || '';
+  const stored = safeGet(PROVIDER_KEY);
+  const provider: ProviderId = stored === 'gemini' || stored === 'openai' ? stored : openaiKey || !geminiKey ? 'openai' : 'gemini';
+  return { provider, openaiKey, geminiKey };
+}
+
+export function saveAiSettings(settings: AiSettings): void {
+  safeSet(PROVIDER_KEY, settings.provider);
+  setOrRemove(OPENAI_KEY_KEY, settings.openaiKey);
+  saveApiKey(settings.geminiKey);
+}
+
 export const loadTheme = (): Theme => (safeGet(THEME_KEY) === 'light' ? 'light' : 'dark');
 export const saveTheme = (theme: Theme): void => {
   safeSet(THEME_KEY, theme);

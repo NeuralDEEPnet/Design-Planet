@@ -94,7 +94,7 @@ export const BriefForm: React.FC<Props> = ({ initial, submitLabel, busy, hasKey,
         ) : (
           <div className="flex gap-2">
             <Button type="submit" variant="secondary" size="lg" disabled={!valid || busy}>Save brief</Button>
-            <Button type="button" variant="primary" size="lg" onClick={onNeedKey}>Add Gemini key to launch</Button>
+            <Button type="button" variant="primary" size="lg" onClick={onNeedKey}>Add an AI key to launch</Button>
           </div>
         )}
       </div>

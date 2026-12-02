@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-fg hover:brightness-110 shadow-md shadow-accent/20',
+  primary: 'rave-gradient-bg text-slate-950 font-semibold hover:brightness-110 shadow-lg shadow-violet-500/25',
   secondary: 'bg-surface2 text-fg border border-line hover:border-accent/60',
   ghost: 'text-muted hover:text-fg hover:bg-surface2',
   danger: 'bg-red-500/15 text-red-300 border border-red-500/30 hover:bg-red-500/25',
@@ -28,7 +28,7 @@ export const Button: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { 
 );
 
 export const Card: React.FC<{ title?: React.ReactNode; actions?: React.ReactNode; className?: string; children: React.ReactNode }> = ({ title, actions, className = '', children }) => (
-  <section className={`bg-surface border border-line rounded-xl ${className}`}>
+  <section className={`bg-surface/90 border border-line rounded-xl backdrop-blur-sm ${className}`}>
     {(title || actions) && (
       <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
         {title && <h3 className="text-sm font-semibold tracking-wide text-fg">{title}</h3>}

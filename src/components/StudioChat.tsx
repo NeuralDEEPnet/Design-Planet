@@ -156,7 +156,7 @@ export const StudioChat: React.FC<Props> = ({ project, agentId, onSelectAgent, m
               <SendIcon className="w-4 h-4" />
             </button>
           </div>
-          {!hasKey && <p className="text-[11px] text-amber-400 mt-2">Add a Gemini key in Settings to talk to the crew.</p>}
+          {!hasKey && <p className="text-[11px] text-amber-400 mt-2">Add an OpenAI or Gemini key in Settings to talk to the crew.</p>}
         </footer>
       </section>
     </div>

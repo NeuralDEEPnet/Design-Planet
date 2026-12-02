@@ -20,7 +20,7 @@ export const Sidebar: React.FC<Props> = ({ projects, activeId, onSelect, onNew, 
   <>
     {open && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={onClose} role="presentation" />}
     <aside
-      className={`fixed md:static z-40 inset-y-0 left-0 w-72 bg-surface border-r border-line flex flex-col transition-transform md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      className={`fixed md:static z-40 inset-y-0 left-0 w-72 glass border-r border-line flex flex-col transition-transform md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
     >
       <div className="px-4 py-4 flex items-center gap-3 border-b border-line">
         <StudioMark className="w-9 h-9" />
@@ -32,7 +32,7 @@ export const Sidebar: React.FC<Props> = ({ projects, activeId, onSelect, onNew, 
       <div className="p-3">
         <button
           onClick={onNew}
-          className="w-full flex items-center justify-center gap-2 rounded-lg bg-accent text-accent-fg py-2.5 text-sm font-semibold hover:brightness-110 shadow-md shadow-accent/20"
+          className="w-full flex items-center justify-center gap-2 rounded-lg rave-gradient-bg text-slate-950 py-2.5 text-sm font-semibold hover:brightness-110 shadow-lg shadow-violet-500/20"
         >
           <PlusIcon className="w-4 h-4" /> New project
         </button>
@@ -66,11 +66,17 @@ export const Sidebar: React.FC<Props> = ({ projects, activeId, onSelect, onNew, 
           );
         })}
       </nav>
+      <a href="https://neuraldeep.net" target="_blank" rel="noreferrer" className="mx-3 mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-muted hover:text-fg hover:bg-surface2/60 border border-transparent hover:border-line">
+        <span className="grid grid-cols-2 gap-[2px] w-3.5 h-3.5 shrink-0" aria-hidden="true">
+          <span className="bg-fg/80 rounded-[1px]" /><span className="bg-amber-400 rounded-[1px]" /><span className="bg-fg/60 rounded-[1px]" /><span className="bg-fg/80 rounded-[1px]" />
+        </span>
+        <span>designed by <span className="font-semibold text-fg tracking-wide">Neural Deep Net</span></span>
+      </a>
       <div className="p-3 border-t border-line flex items-center justify-between">
         <button onClick={onSettings} className="flex items-center gap-2 text-sm text-muted hover:text-fg">
           <SettingsIcon className="w-4 h-4" />
           <span>Settings</span>
-          <span className={`w-2 h-2 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-amber-400'}`} title={hasKey ? 'Gemini key set' : 'No Gemini key'} />
+          <span className={`w-2 h-2 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-amber-400'}`} title={hasKey ? 'AI key set' : 'No AI key yet'} />
         </button>
         <button onClick={onToggleTheme} aria-label="Toggle theme" className="p-2 rounded-lg text-muted hover:text-fg hover:bg-surface2">
           {theme === 'dark' ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}

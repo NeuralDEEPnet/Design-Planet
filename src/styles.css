@@ -45,3 +45,46 @@ body { background: var(--color-ink-950); color: var(--color-ink-200); font-famil
 body { background: var(--bg); color: var(--fg); }
 :root[data-theme="light"] ::-webkit-scrollbar-track { background: var(--surface2); }
 :root[data-theme="light"] ::-webkit-scrollbar-thumb { background: var(--line); }
+
+/* ---------- AIrave Studio v2: frontier polish ---------- */
+:root { --glow-a: rgba(56,189,248,.18); --glow-b: rgba(192,132,252,.16); --glow-c: rgba(253,224,71,.08); --grid: rgba(148,163,184,.06); }
+:root[data-theme="light"] { --glow-a: rgba(2,132,199,.10); --glow-b: rgba(147,51,234,.08); --glow-c: rgba(245,158,11,.06); --grid: rgba(15,23,42,.05); }
+
+/* Ambient aurora + fine grid behind everything */
+.aurora { position: relative; isolation: isolate; }
+.aurora::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, var(--glow-b), transparent 60%),
+    radial-gradient(50rem 35rem at 10% 0%, var(--glow-a), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 110%, var(--glow-c), transparent 60%);
+  animation: aurora-drift 24s ease-in-out infinite alternate;
+}
+.aurora::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 30%, transparent 75%);
+}
+@keyframes aurora-drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-2%,1.5%,0) scale(1.05); } }
+
+/* Signature gradient: rave cyan -> violet -> sun */
+.rave-gradient-text { background: linear-gradient(100deg, #38bdf8 0%, #c084fc 55%, #fde047 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rave-gradient-bg { background: linear-gradient(100deg, #38bdf8 0%, #a78bfa 55%, #f0abfc 100%); }
+.rave-border { position: relative; }
+.rave-border::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: linear-gradient(120deg, rgba(56,189,248,.7), rgba(192,132,252,.5), rgba(253,224,71,.5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+
+/* Glass surfaces */
+.glass { background: color-mix(in oklab, var(--surface) 72%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
+
+/* Crew orbit cards */
+.crew-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.crew-card:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--accent) 60%, transparent); box-shadow: 0 12px 30px -12px var(--glow-a); }
+
+@keyframes float-y { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+.float-y { animation: float-y 6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before, .float-y, .rave-pulse { animation: none; }
+  .crew-card { transition: none; }
+}
