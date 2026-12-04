@@ -34,8 +34,9 @@ import { OPENAI_MODELS } from '@/services/openai';
 
 const loadCyber = (): CyberLevel => {
   try {
-    const v = Number(localStorage.getItem('airave.cyber'));
-    return (v >= 0 && v <= 3 ? v : 2) as CyberLevel;
+    const raw = localStorage.getItem('airave.cyber');
+    const v = raw === null ? NaN : Number(raw);
+    return (Number.isInteger(v) && v >= 0 && v <= 3 ? v : 2) as CyberLevel;
   } catch {
     return 2;
   }
