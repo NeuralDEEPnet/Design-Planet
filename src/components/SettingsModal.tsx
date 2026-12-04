@@ -6,7 +6,7 @@ import { MODELS as GEMINI_MODELS } from '@/services/gemini';
 
 const PROVIDERS: { id: ProviderId; name: string; blurb: string }[] = [
   { id: 'openai', name: 'OpenAI', blurb: `${OPENAI_MODELS.text} · ${OPENAI_MODELS.image}` },
-  { id: 'gemini', name: 'Google Gemini', blurb: `${GEMINI_MODELS.text} · Imagen 4` },
+  { id: 'gemini', name: 'Google Gemini', blurb: `${GEMINI_MODELS.text} · ${GEMINI_MODELS.image}` },
 ];
 
 const KeyInput: React.FC<{ value: string; onChange: (v: string) => void; placeholder: string }> = ({ value, onChange, placeholder }) => {

@@ -17,3 +17,28 @@ describe('toGeminiSchema', () => {
     expect(out.required).toEqual(['a']);
   });
 });
+
+import { withModelFallback, isModelMissing } from '@/services/gemini';
+
+describe('withModelFallback', () => {
+  it('moves to the next model only when a model is missing, and remembers the winner', async () => {
+    const tried: string[] = [];
+    const memo: { model?: string } = {};
+    const result = await withModelFallback(['a', 'b', 'c'], async (m) => {
+      tried.push(m);
+      if (m === 'a') throw new Error('404 NOT_FOUND: models/a is not found');
+      return `ok:${m}`;
+    }, memo);
+    expect(result).toBe('ok:b');
+    expect(tried).toEqual(['a', 'b']);
+    expect(memo.model).toBe('b');
+    tried.length = 0;
+    await withModelFallback(['a', 'b', 'c'], async (m) => (tried.push(m), m), memo);
+    expect(tried).toEqual(['b']);
+  });
+
+  it('does not swallow auth or quota errors', async () => {
+    await expect(withModelFallback(['a', 'b'], async () => { throw new Error('403 PERMISSION_DENIED api key'); })).rejects.toThrow('403');
+    expect(isModelMissing(new Error('429 RESOURCE_EXHAUSTED'))).toBe(false);
+  });
+});

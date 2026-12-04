@@ -2,11 +2,44 @@ import { GoogleGenAI, Modality, type Content, type Schema } from '@google/genai'
 import type { ImagePart } from '@/types';
 import { AiError, type AiProvider, type JsonSchema } from './ai';
 
-export const MODELS = {
-  text: 'gemini-2.5-flash',
-  image: 'imagen-4.0-generate-001',
-  edit: 'gemini-2.5-flash-image',
+/**
+ * Gemini models, December 2026. Imagen 4 and gemini-2.5-flash-image are shut down, and 2.5 Flash is limited
+ * to existing users, so the app uses current GA models and falls back down each chain if a model is missing.
+ * Image generation and editing both run on a Gemini image model through generateContent.
+ */
+export const MODEL_CHAINS = {
+  text: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash'],
+  image: ['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image'],
 } as const;
+
+export const MODELS = {
+  text: MODEL_CHAINS.text[0],
+  image: MODEL_CHAINS.image[0],
+  edit: MODEL_CHAINS.image[0],
+} as const;
+
+/** True when Google says the model id does not exist or is not available to this key. */
+export function isModelMissing(error: unknown): boolean {
+  const m = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return m.includes('404') || m.includes('not_found') || m.includes('is not found') || m.includes('not supported for generatecontent') || m.includes('no longer available');
+}
+
+/** Runs fn with each model in turn, moving on only when the model itself is missing. Remembers the one that worked. */
+export async function withModelFallback<T>(chain: readonly string[], fn: (model: string) => Promise<T>, memo: { model?: string } = {}): Promise<T> {
+  const order = memo.model ? [memo.model, ...chain.filter((m) => m !== memo.model)] : [...chain];
+  let last: unknown;
+  for (const model of order) {
+    try {
+      const result = await fn(model);
+      memo.model = model;
+      return result;
+    } catch (error) {
+      last = error;
+      if (!isModelMissing(error)) throw error;
+    }
+  }
+  throw last;
+}
 
 /** Gemini wants schema `type` values in upper case; the app writes plain JSON Schema. */
 export function toGeminiSchema(schema: JsonSchema): Schema {
@@ -47,17 +80,19 @@ function extractJson(text: string): unknown {
 export function createGeminiProvider(apiKey: string): AiProvider {
   if (!apiKey) throw new AiError('No Gemini API key configured.', 'auth');
   const client = new GoogleGenAI({ apiKey });
+  const textMemo: { model?: string } = {};
+  const imageMemo: { model?: string } = {};
 
   return {
     async generateJson<T>({ system, prompt, schema, image }: { system: string; prompt: string; schema: JsonSchema; image?: ImagePart | null }): Promise<T> {
       try {
         const parts: ({ text: string } | ImagePart)[] = [{ text: prompt }];
         if (image) parts.unshift(image);
-        const response = await client.models.generateContent({
-          model: MODELS.text,
+        const response = await withModelFallback(MODEL_CHAINS.text, (model) => client.models.generateContent({
+          model,
           contents: [{ role: 'user', parts }],
           config: { systemInstruction: system, responseMimeType: 'application/json', responseSchema: toGeminiSchema(schema), temperature: 0.8 },
-        });
+        }), textMemo);
         const text = response.text ?? '';
         if (!text) throw new AiError('The model returned an empty response.', 'safety');
         return extractJson(text) as T;
@@ -72,14 +107,14 @@ export function createGeminiProvider(apiKey: string): AiProvider {
         const parts: ({ text: string } | ImagePart)[] = [{ text: prompt }];
         if (image) parts.unshift(image);
         contents.push({ role: 'user', parts });
-        const response = await client.models.generateContent({
-          model: MODELS.text,
+        const response = await withModelFallback(MODEL_CHAINS.text, (model) => client.models.generateContent({
+          model,
           contents,
           config: {
             systemInstruction: system,
             tools: tools.length ? [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: toGeminiSchema(t.parameters) })) }] : undefined,
           },
-        });
+        }), textMemo);
         const toolCalls = (response.functionCalls ?? []).filter((c) => c.name).map((c) => ({ name: c.name as string, args: (c.args ?? {}) as Record<string, unknown> }));
         return { text: response.text ?? '', toolCalls };
       } catch (error) {
@@ -89,14 +124,15 @@ export function createGeminiProvider(apiKey: string): AiProvider {
 
     async generateImage({ prompt, aspectRatio }) {
       try {
-        const response = await client.models.generateImages({
-          model: MODELS.image,
-          prompt,
-          config: { numberOfImages: 1, outputMimeType: 'image/png', aspectRatio },
-        });
-        const bytes = response.generatedImages?.[0]?.image?.imageBytes;
-        if (!bytes) throw new AiError('No image was generated. The prompt may have been filtered.', 'safety');
-        return `data:image/png;base64,${bytes}`;
+        const response = await withModelFallback(MODEL_CHAINS.image, (model) => client.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          config: { responseModalities: [Modality.IMAGE], imageConfig: { aspectRatio } },
+        }), imageMemo);
+        for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+          if (part.inlineData?.data) return `data:${part.inlineData.mimeType ?? 'image/png'};base64,${part.inlineData.data}`;
+        }
+        throw new AiError('No image was generated. The prompt may have been filtered.', 'safety');
       } catch (error) {
         throw error instanceof AiError ? error : classify(error);
       }
@@ -104,11 +140,11 @@ export function createGeminiProvider(apiKey: string): AiProvider {
 
     async editImage({ prompt, image }) {
       try {
-        const response = await client.models.generateContent({
-          model: MODELS.edit,
+        const response = await withModelFallback(MODEL_CHAINS.image, (model) => client.models.generateContent({
+          model,
           contents: [{ role: 'user', parts: [image, { text: prompt }] }],
           config: { responseModalities: [Modality.IMAGE, Modality.TEXT] },
-        });
+        }), imageMemo);
         let imageDataUrl: string | null = null;
         let text: string | null = null;
         for (const part of response.candidates?.[0]?.content?.parts ?? []) {

@@ -48,9 +48,9 @@ Without a key you can still explore the built-in **Tidal** sample project, edit 
 
 | Purpose | Model |
 | --- | --- |
-| Reasoning, copy, SEO, chat | `gemini-2.5-flash` |
-| Logo and hero generation | `imagen-4.0-generate-001` |
-| Image editing | `gemini-2.5-flash-image` |
+| Reasoning, copy, SEO, chat | `gemini-3.8-flash` (falls back to 3.6 / 3.5 Flash) or OpenAI `gpt-6.2-sol` |
+| Logo, hero and extra visuals | `gemini-3.1-flash-image` (falls back to Nano Banana 2.1) or OpenAI `gpt-image-2.6-sunburst` |
+| Image editing | same image model as generation |
 
 ## Build and test
 
