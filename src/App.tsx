@@ -18,6 +18,10 @@ import { PagePanel } from '@/components/PagePanel';
 import { SeoPanel } from '@/components/SeoPanel';
 import { AssetsPanel } from '@/components/AssetsPanel';
 import { StudioChat } from '@/components/StudioChat';
+import { CampaignPanel, type CampaignItemView } from '@/components/CampaignPanel';
+import { runCampaign } from '@/services/campaign';
+import { buildKitZip, downloadBlob, kitFileName } from '@/services/exportKit';
+import { ndnPortfolio } from '@/sample/ndnPortfolio';
 import { Button, Badge, Modal } from '@/components/ui';
 import { MenuIcon, StudioMark, RefreshIcon, SparkIcon } from '@/components/icons';
 import { agents } from '@/config/agents';
@@ -42,7 +46,13 @@ export default function App() {
   const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings(envKeys));
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [tab, setTab] = useState<Tab>('brief');
-  const [view, setView] = useState<'project' | 'new'>(activeId ? 'project' : 'new');
+  const [view, setView] = useState<'project' | 'new' | 'campaign'>(activeId ? 'project' : 'new');
+  const [campaignItems, setCampaignItems] = useState<Record<number, CampaignItemView>>({});
+  const [campaignRunning, setCampaignRunning] = useState(false);
+  const [campaignCalls, setCampaignCalls] = useState({ text: 0, image: 0 });
+  const campaignAbort = useRef<AbortController | null>(null);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
   const [showSettings, setShowSettings] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [launching, setLaunching] = useState(false);
@@ -138,6 +148,58 @@ export default function App() {
     [ai, update],
   );
 
+  const startCampaign = useCallback(
+    async (selected: number[], opts: { extraVisuals: number; autoDownload: boolean; concurrency: number }) => {
+      if (!ai) {
+        setShowSettings(true);
+        return;
+      }
+      const briefs = selected.map((i) => ndnPortfolio[i]);
+      const controller = new AbortController();
+      campaignAbort.current = controller;
+      setCampaignRunning(true);
+      setCampaignItems({});
+      const setItem = (index: number, patchItem: Partial<CampaignItemView>) =>
+        setCampaignItems((prev) => ({ ...prev, [selected[index]]: { ...(prev[selected[index]] ?? { status: 'queued' }), ...patchItem } }));
+      try {
+        const { done, failed } = await runCampaign(
+          briefs,
+          ai,
+          {
+            createProject: (brief) => {
+              const project = create(brief);
+              setItem(briefs.indexOf(brief), { projectId: project.id });
+              return project.id;
+            },
+            callbacksFor: (projectId) => ({
+              onStep: (pipeline) => update(projectId, { pipeline }),
+              onBrand: (brand) => update(projectId, (p) => ({ brand: { ...brand, logoAssetId: brand.logoAssetId ?? p.brand?.logoAssetId, heroAssetId: brand.heroAssetId ?? p.brand?.heroAssetId } })),
+              onPage: (page) => update(projectId, (p) => ({ page: p.seo ? { sections: page.sections.map((sec) => (sec.type === 'hero' ? { ...sec, heading: p.seo!.h1 } : sec)) } : page })),
+              onSeo: (seo) => update(projectId, (p) => ({ seo, page: p.page ? { sections: p.page.sections.map((sec) => (sec.type === 'hero' ? { ...sec, heading: seo.h1 } : sec)) } : p.page })),
+              onAsset: (asset) => update(projectId, (p) => ({ assets: [asset, ...p.assets] })),
+            }),
+            onItem: ({ index, status, detail }) => setItem(index, { status, detail }),
+            onCall: (kind) => setCampaignCalls((c) => (kind === 'text' ? { ...c, text: c.text + 1 } : { ...c, image: c.image + 1 })),
+            onProjectDone: async (projectId) => {
+              if (!opts.autoDownload) return;
+              await new Promise((r) => setTimeout(r, 100));
+              const project = projectsRef.current.find((p) => p.id === projectId);
+              if (project?.brand && project.page && project.seo) downloadBlob(await buildKitZip(project), kitFileName(project));
+            },
+          },
+          { extraVisuals: opts.extraVisuals, concurrency: opts.concurrency, signal: controller.signal },
+        );
+        setToast(`Campaign finished: ${done} kits ready${failed ? `, ${failed} failed` : ''}.`);
+      } catch (error) {
+        setToast(friendlyAiError(error));
+      } finally {
+        setCampaignRunning(false);
+        campaignAbort.current = null;
+      }
+    },
+    [ai, create, update],
+  );
+
   const onNewBrief = (brief: Brief) => {
     const project = create(brief);
     setView('project');
@@ -208,6 +270,8 @@ export default function App() {
         activeId={view === 'project' ? activeId : null}
         onSelect={(id) => { select(id); setView('project'); setTab(projects.find((p) => p.id === id)?.brand ? 'brand' : 'brief'); setLaunchError(null); }}
         onNew={() => { setView('new'); setSidebarOpen(false); }}
+        onCampaign={() => { setView('campaign'); setSidebarOpen(false); }}
+        campaignActive={view === 'campaign'}
         onDelete={(id) => setConfirmDelete(projects.find((p) => p.id === id) ?? null)}
         onSettings={() => setShowSettings(true)}
         theme={theme}
@@ -235,12 +299,24 @@ export default function App() {
               </nav>
             </>
           ) : (
-            <h1 className="font-display text-sm tracking-widest uppercase text-accent">New project</h1>
+            <h1 className="font-display text-sm tracking-widest uppercase text-accent">{view === 'campaign' ? 'Portfolio campaign' : 'New project'}</h1>
           )}
         </header>
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6">
-          {view === 'new' || !active ? (
+          {view === 'campaign' ? (
+            <CampaignPanel
+              briefs={ndnPortfolio}
+              items={campaignItems}
+              running={campaignRunning}
+              hasKey={hasKey}
+              calls={campaignCalls}
+              onStart={(sel, opts) => void startCampaign(sel, opts)}
+              onStop={() => campaignAbort.current?.abort()}
+              onOpen={(id) => { select(id); setView('project'); setTab('brand'); }}
+              onNeedKey={() => setShowSettings(true)}
+            />
+          ) : view === 'new' || !active ? (
             <div className="max-w-4xl mx-auto">
               <section className="relative text-center pt-6 md:pt-12 pb-8">
                 <StudioMark className="w-16 h-16 mx-auto float-y drop-shadow-[0_0_30px_rgba(56,189,248,.45)]" />

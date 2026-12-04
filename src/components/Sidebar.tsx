@@ -1,5 +1,5 @@
 import type { Project, Theme } from '@/types';
-import { StudioMark, PlusIcon, SettingsIcon, SunIcon, MoonIcon, TrashIcon } from './icons';
+import { StudioMark, SparkIcon, PlusIcon, SettingsIcon, SunIcon, MoonIcon, TrashIcon } from './icons';
 import { Badge } from './ui';
 
 interface Props {
@@ -7,6 +7,8 @@ interface Props {
   activeId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
+  onCampaign: () => void;
+  campaignActive: boolean;
   onDelete: (id: string) => void;
   onSettings: () => void;
   theme: Theme;
@@ -16,7 +18,7 @@ interface Props {
   onClose: () => void;
 }
 
-export const Sidebar: React.FC<Props> = ({ projects, activeId, onSelect, onNew, onDelete, onSettings, theme, onToggleTheme, hasKey, open, onClose }) => (
+export const Sidebar: React.FC<Props> = ({ projects, activeId, onSelect, onNew, onCampaign, campaignActive, onDelete, onSettings, theme, onToggleTheme, hasKey, open, onClose }) => (
   <>
     {open && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={onClose} role="presentation" />}
     <aside
@@ -35,6 +37,12 @@ export const Sidebar: React.FC<Props> = ({ projects, activeId, onSelect, onNew, 
           className="w-full flex items-center justify-center gap-2 rounded-lg rave-gradient-bg text-slate-950 py-2.5 text-sm font-semibold hover:brightness-110 shadow-lg shadow-violet-500/20"
         >
           <PlusIcon className="w-4 h-4" /> New project
+        </button>
+        <button
+          onClick={onCampaign}
+          className={`mt-2 w-full flex items-center justify-center gap-2 rounded-lg border py-2 text-sm font-semibold transition ${campaignActive ? 'border-accent text-accent bg-accent/10' : 'border-line text-fg hover:border-accent/60'}`}
+        >
+          <SparkIcon className="w-4 h-4" /> Portfolio campaign
         </button>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 space-y-1" aria-label="Projects">
