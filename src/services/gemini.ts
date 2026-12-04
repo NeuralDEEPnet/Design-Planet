@@ -3,13 +3,15 @@ import type { ImagePart } from '@/types';
 import { AiError, type AiProvider, type JsonSchema } from './ai';
 
 /**
- * Gemini models, December 2026. Imagen 4 and gemini-2.5-flash-image are shut down, and 2.5 Flash is limited
- * to existing users, so the app uses current GA models and falls back down each chain if a model is missing.
- * Image generation and editing both run on a Gemini image model through generateContent.
+ * Gemini models, December 2026: Gemini 4 Neon for the crew and Nano Banana 2.1 for images.
+ * Each call falls back down its chain if a model is missing or does not support this API,
+ * so a key without Gemini 4 access still works on the newest model it can reach.
  */
 export const MODEL_CHAINS = {
-  text: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash'],
-  image: ['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image'],
+  /** Gemini 4 Neon: fast multimodal reasoning with tool calling and structured output. Argon is the flagship backup. */
+  text: ['gemini-4-neon', 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash'],
+  /** Nano Banana 2.1 is GA (Oct 2026) and succeeds the deprecated gemini-3.1-flash-image. */
+  image: ['gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image'],
 } as const;
 
 export const MODELS = {
@@ -21,7 +23,16 @@ export const MODELS = {
 /** True when Google says the model id does not exist or is not available to this key. */
 export function isModelMissing(error: unknown): boolean {
   const m = (error instanceof Error ? error.message : String(error)).toLowerCase();
-  return m.includes('404') || m.includes('not_found') || m.includes('is not found') || m.includes('not supported for generatecontent') || m.includes('no longer available');
+  return (
+    m.includes('404') ||
+    m.includes('not_found') ||
+    m.includes('is not found') ||
+    m.includes('not supported for generatecontent') ||
+    m.includes('interactions api') ||
+    m.includes('no longer available') ||
+    m.includes('does not have access to model') ||
+    m.includes('model is not available')
+  );
 }
 
 /** Runs fn with each model in turn, moving on only when the model itself is missing. Remembers the one that worked. */

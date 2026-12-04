@@ -42,3 +42,13 @@ describe('withModelFallback', () => {
     expect(isModelMissing(new Error('429 RESOURCE_EXHAUSTED'))).toBe(false);
   });
 });
+
+describe('Gemini model chains', () => {
+  it('leads with Gemini 4 Neon and Nano Banana 2.1', async () => {
+    const { MODEL_CHAINS, MODELS } = await import('@/services/gemini');
+    expect(MODEL_CHAINS.text[0]).toBe('gemini-4-neon');
+    expect(MODEL_CHAINS.text).toContain('gemini-4-argon');
+    expect(MODELS.image).toBe('gemini-nano-banana-2.1');
+    expect(isModelMissing(new Error('400 This model is only available through the Interactions API'))).toBe(true);
+  });
+});
