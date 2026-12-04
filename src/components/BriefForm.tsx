@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Brief } from '@/types';
 import { Button, Card, Field, Input, Textarea, Select } from './ui';
+import { useVoiceInput, speechSupported } from '@/lib/useVoiceInput';
 import { PaperclipIcon, SparkIcon } from './icons';
 
 const empty: Brief = { name: '', description: '', audience: '', style: '', qualities: '', scope: 'launch ready' };
@@ -19,6 +20,8 @@ export const BriefForm: React.FC<Props> = ({ initial, submitLabel, busy, hasKey,
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof Brief>(key: K, value: Brief[K]) => setBrief((b) => ({ ...b, [key]: value }));
   const valid = brief.name.trim() && brief.description.trim() && brief.audience.trim();
+  const voice = useVoiceInput((text) => setBrief((b) => ({ ...b, description: b.description ? `${b.description.trimEnd()} ${text}` : text })));
+  const canSpeak = speechSupported();
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -52,8 +55,23 @@ export const BriefForm: React.FC<Props> = ({ initial, submitLabel, busy, hasKey,
           </Field>
         </div>
         <div className="mt-4 space-y-4">
-          <Field label="What it is and what it does">
-            <Textarea rows={3} value={brief.description} onChange={(e) => set('description', e.target.value)} placeholder="A focus timer that syncs a remote team's deep-work blocks so nobody gets interrupted." required />
+          <Field label="What it is and what it does" hint={canSpeak ? 'Tip: hit the mic and just talk the brief.' : undefined}>
+            <div className="relative">
+              <Textarea rows={3} value={brief.description} onChange={(e) => set('description', e.target.value)} placeholder="A focus timer that syncs a remote team's deep-work blocks so nobody gets interrupted." required className={canSpeak ? 'pr-12' : ''} />
+              {canSpeak && (
+                <button
+                  type="button"
+                  onClick={voice.toggle}
+                  aria-pressed={voice.listening}
+                  aria-label={voice.listening ? 'Stop dictation' : 'Dictate the description'}
+                  className={`absolute right-2 top-2 w-8 h-8 rounded-lg grid place-items-center border transition ${voice.listening ? 'border-pink-400 text-pink-300 shadow-[0_0_16px_rgba(255,43,214,.6)] rave-pulse' : 'border-line text-muted hover:text-cyan-300 hover:border-cyan-400/60'}`}
+                >
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5" /></svg>
+                </button>
+              )}
+            </div>
+            {voice.listening && <p className="hud-tag mt-1 text-pink-300">● recording: speak your brief</p>}
+            {voice.error && <p className="text-xs text-amber-400 mt-1">{voice.error}</p>}
           </Field>
           <Field label="Audience" hint="Who buys it, and what they are tired of.">
             <Input value={brief.audience} onChange={(e) => set('audience', e.target.value)} placeholder="Remote product teams of 5 to 50 who hate meeting creep" required />

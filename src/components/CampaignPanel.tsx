@@ -3,6 +3,7 @@ import type { Brief } from '@/types';
 import { Button, Badge } from './ui';
 import { SparkIcon, CheckIcon, AlertIcon, Spinner } from './icons';
 import { EXTRA_VISUALS, estimateCalls, type CampaignItemStatus } from '@/services/campaign';
+import { AgentTerminal } from './AgentTerminal';
 
 export interface CampaignItemView {
   status: CampaignItemStatus;
@@ -52,8 +53,8 @@ export const CampaignPanel: React.FC<Props> = ({ briefs, items, running, hasKey,
           <span className={`w-1.5 h-1.5 rounded-full ${running ? 'bg-emerald-400 rave-pulse' : 'bg-amber-400'}`} aria-hidden="true" />
           Portfolio campaign
         </span>
-        <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight text-fg">
-          Every product. <span className="rave-gradient-text">One button.</span>
+        <h2 className="mt-3 text-3xl md:text-5xl font-display font-black uppercase tracking-tight text-fg">
+          <span className="glitch" data-text="Every product.">Every product.</span> <span className="rave-gradient-text">One button.</span>
         </h2>
         <p className="text-sm md:text-base text-muted mt-3 max-w-2xl mx-auto">
           The crew builds a full launch kit for each Neural Deep Net product: brand, landing page, SEO plan, logo, hero, plus extra on-brand visuals. Each finished kit downloads as a .zip so nothing is lost to browser storage limits.
@@ -66,7 +67,7 @@ export const CampaignPanel: React.FC<Props> = ({ briefs, items, running, hasKey,
             const item = items[i];
             const on = selected.has(i);
             return (
-              <li key={b.name} className={`glass border rounded-xl p-3 flex items-start gap-3 transition ${on ? 'border-accent/50' : 'border-line opacity-70'}`}>
+              <li key={b.name} className={`hud glass border rounded-xl p-3 flex items-start gap-3 transition ${on ? 'border-accent/50' : 'border-line opacity-70'}`}>
                 <input type="checkbox" checked={on} disabled={running} onChange={() => toggle(i)} className="mt-1 accent-sky-400 w-4 h-4" aria-label={`Include ${b.name}`} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -120,6 +121,7 @@ export const CampaignPanel: React.FC<Props> = ({ briefs, items, running, hasKey,
           )}
         </aside>
       </div>
+      <AgentTerminal title="crew://campaign" height="h-72" />
     </div>
   );
 };

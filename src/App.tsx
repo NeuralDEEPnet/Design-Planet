@@ -25,6 +25,21 @@ import { ndnPortfolio } from '@/sample/ndnPortfolio';
 import { Button, Badge, Modal } from '@/components/ui';
 import { MenuIcon, StudioMark, RefreshIcon, SparkIcon } from '@/components/icons';
 import { agents } from '@/config/agents';
+import { withCyberDial, CYBER_LEVELS, type CyberLevel } from '@/services/cyber';
+import { withCrewLog, crewLog } from '@/services/crewLog';
+import { AgentTerminal } from '@/components/AgentTerminal';
+import { CommandPalette, type Command } from '@/components/CommandPalette';
+import { MODELS as GEMINI_MODELS } from '@/services/gemini';
+import { OPENAI_MODELS } from '@/services/openai';
+
+const loadCyber = (): CyberLevel => {
+  try {
+    const v = Number(localStorage.getItem('airave.cyber'));
+    return (v >= 0 && v <= 3 ? v : 2) as CyberLevel;
+  } catch {
+    return 2;
+  }
+};
 
 type Tab = 'brief' | 'brand' | 'page' | 'seo' | 'studio' | 'assets';
 const tabs: { id: Tab; label: string }[] = [
@@ -81,15 +96,55 @@ export default function App() {
     if (persistence !== 'full') setToast(persistence === 'trimmed' ? 'Browser storage is full: unsaved images were dropped from the saved copy. Download your kit to keep everything.' : 'Could not save to browser storage.');
   }, [persistence]);
 
+  const [cyber, setCyber] = useState<CyberLevel>(loadCyber);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem('airave.cyber', String(cyber));
+    } catch {
+      /* ignore */
+    }
+  }, [cyber]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '`') {
+        e.preventDefault();
+        setTerminalOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const ai: AiProvider | null = useMemo(() => {
     try {
-      if (aiSettings.provider === 'openai') return aiSettings.openaiKey ? createOpenAiProvider(aiSettings.openaiKey) : null;
-      return aiSettings.geminiKey ? createGeminiProvider(aiSettings.geminiKey) : null;
+      const engine = aiSettings.provider === 'openai' ? `openai/${OPENAI_MODELS.text}` : `google/${GEMINI_MODELS.text}`;
+      const base = aiSettings.provider === 'openai' ? (aiSettings.openaiKey ? createOpenAiProvider(aiSettings.openaiKey) : null) : aiSettings.geminiKey ? createGeminiProvider(aiSettings.geminiKey) : null;
+      return base ? withCrewLog(withCyberDial(base, cyber), engine) : null;
     } catch {
       return null;
     }
-  }, [aiSettings]);
+  }, [aiSettings, cyber]);
   const hasKey = Boolean(ai);
+
+  const commands: Command[] = useMemo(
+    () => [
+      { id: 'new', group: 'studio', label: 'New project', run: () => setView('new') },
+      { id: 'campaign', group: 'studio', label: 'Portfolio campaign: launch every NDN product', run: () => setView('campaign') },
+      { id: 'settings', group: 'studio', label: 'Settings: AI engine and keys', run: () => setShowSettings(true) },
+      { id: 'terminal', group: 'studio', label: 'Toggle agent terminal', hint: 'ctrl+`', run: () => setTerminalOpen((o) => !o) },
+      { id: 'clearlog', group: 'studio', label: 'Clear agent terminal', run: () => crewLog.clear() },
+      { id: 'theme', group: 'studio', label: 'Toggle light / dark', run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
+      ...CYBER_LEVELS.map((l) => ({ id: `cyber-${l.level}`, group: 'cyber dial', label: `Set Cyber Dial ${l.level}: ${l.name}`, run: () => setCyber(l.level) })),
+      ...projects.map((p) => ({ id: `open-${p.id}`, group: 'project', label: `Open ${p.brief.name}`, hint: `${p.assets.length} assets`, run: () => { select(p.id); setView('project'); setTab(p.brand ? 'brand' : 'brief'); } })),
+      ...tabs.map((t) => ({ id: `tab-${t.id}`, group: 'tab', label: `Go to ${t.label}`, run: () => { if (activeRef.current) { setView('project'); setTab(t.id); } } })),
+    ],
+    [projects, select],
+  );
 
   const patch = useCallback(
     (fn: (p: Project) => Partial<Project>) => {
@@ -301,6 +356,25 @@ export default function App() {
           ) : (
             <h1 className="font-display text-sm tracking-widest uppercase text-accent">{view === 'campaign' ? 'Portfolio campaign' : 'New project'}</h1>
           )}
+          <div className={`${view === 'project' && active ? '' : 'ml-auto'} hidden lg:flex items-center gap-2 shrink-0`}>
+            <div className="flex items-center rounded-lg border border-line overflow-hidden" role="radiogroup" aria-label="Cyber Dial">
+              <span className="hud-tag px-2">cyber</span>
+              {CYBER_LEVELS.map((l) => (
+                <button
+                  key={l.level}
+                  role="radio"
+                  aria-checked={cyber === l.level}
+                  title={l.name}
+                  onClick={() => setCyber(l.level)}
+                  className={`w-7 h-7 font-mono text-xs transition ${cyber === l.level ? 'bg-fuchsia-500/20 text-pink-300 shadow-[inset_0_-2px_0_#ff2bd6]' : 'text-muted hover:text-fg'}`}
+                >
+                  {l.level}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setTerminalOpen((o) => !o)} aria-pressed={terminalOpen} className={`h-7 px-2 rounded-lg border font-mono text-[11px] ${terminalOpen ? 'border-cyan-400/60 text-cyan-300' : 'border-line text-muted hover:text-fg'}`} title="Agent terminal (Ctrl+`)">&gt;_ crew</button>
+            <button onClick={() => setPaletteOpen(true)} className="h-7 px-2 rounded-lg border border-line text-muted hover:text-fg font-mono text-[11px]" title="Command palette">⌘K</button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6">
@@ -318,15 +392,17 @@ export default function App() {
             />
           ) : view === 'new' || !active ? (
             <div className="max-w-4xl mx-auto">
-              <section className="relative text-center pt-6 md:pt-12 pb-8">
-                <StudioMark className="w-16 h-16 mx-auto float-y drop-shadow-[0_0_30px_rgba(56,189,248,.45)]" />
+              <section className="relative text-center pt-6 md:pt-12 pb-8 overflow-hidden cyber-boot">
+                <div className="cyber-floor" aria-hidden="true" />
+                <StudioMark className="w-16 h-16 mx-auto float-y drop-shadow-[0_0_30px_rgba(0,240,255,.6)]" />
                 <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-line glass px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-muted">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 rave-pulse" aria-hidden="true" />
                   {hasKey ? `Crew online · ${aiSettings.provider === 'openai' ? 'OpenAI' : 'Gemini'}` : 'Six agents · one brief'}
                 </span>
-                <h2 className="mt-4 text-4xl md:text-6xl font-bold tracking-tight text-fg leading-[1.05]">
-                  Brief in. <span className="rave-gradient-text">Launch kit out.</span>
+                <h2 className="mt-4 text-4xl md:text-6xl font-display font-black tracking-tight text-fg leading-[1.05] uppercase">
+                  <span className="glitch" data-text="Brief in.">Brief in.</span> <span className="rave-gradient-text">Launch kit out.</span>
                 </h2>
+                <p className="hud-tag mt-3">// crew_v3 · cyber dial {cyber} · {CYBER_LEVELS[cyber].name} · press ctrl+k</p>
                 <p className="text-base md:text-lg text-muted mt-4 max-w-2xl mx-auto">
                   Describe the product once. A crew of AI design agents writes the brand, designs the logo and hero, builds the landing page and puts SEO on cruise control. Everything is editable. Everything exports.
                 </p>
@@ -341,7 +417,7 @@ export default function App() {
                 {agents.map((a) => {
                   const Icon = a.icon;
                   return (
-                    <li key={a.id} className="crew-card glass border border-line rounded-xl p-3 flex items-start gap-3 text-left">
+                    <li key={a.id} className="crew-card hud glass border border-line rounded-xl p-3 flex items-start gap-3 text-left">
                       <span className="shrink-0 w-9 h-9 rounded-lg grid place-items-center bg-accent/10 text-accent"><Icon className="w-5 h-5" /></span>
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold text-fg truncate">{a.name}</span>
@@ -446,6 +522,13 @@ export default function App() {
         >
           <p className="text-sm">Delete <strong>{confirmDelete.brief.name}</strong> and its {confirmDelete.assets.length} assets? This cannot be undone. Download the kit first if you want to keep it.</p>
         </Modal>
+      )}
+      <div className="cyber-scanlines" aria-hidden="true" />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
+      {terminalOpen && view !== 'campaign' && (
+        <div className="fixed z-50 right-4 bottom-4 w-[min(560px,calc(100vw-2rem))] cyber-boot">
+          <AgentTerminal height="h-56" />
+        </div>
       )}
       {toast && (
         <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-surface border border-line rounded-xl px-4 py-2.5 text-sm shadow-xl max-w-md">

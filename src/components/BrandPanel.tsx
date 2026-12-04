@@ -1,3 +1,4 @@
+import { HoloLogo } from './HoloLogo';
 import type { Project, Brand } from '@/types';
 import { Card, Field, Input, Textarea, Swatch, Badge, Button, EmptyState } from './ui';
 import { PlanetIcon } from './icons';
@@ -79,7 +80,7 @@ export const BrandPanel: React.FC<Props> = ({ project, onChange, onAskAgent }) =
       <div className="lg:col-span-2 space-y-4">
         <Card title="Logo" actions={<Button size="sm" onClick={() => onAskAgent('logo-labyrinth', `Design a new logo mark for ${project.brief.name}. ${brand.logoPrompt ? `Current direction: ${brand.logoPrompt}` : ''} Generate it.`)}>Explore in Logo Labyrinth</Button>}>
           {logo ? (
-            <img src={logo.url} alt={`${project.brief.name} logo`} className="w-full max-w-[220px] mx-auto rounded-xl border border-line" />
+            <HoloLogo src={logo.url} alt={`${project.brief.name} logo`} label={project.brief.name} />
           ) : (
             <p className="text-sm text-muted">No logo yet. Ask Logo Labyrinth, or regenerate the kit.</p>
           )}
