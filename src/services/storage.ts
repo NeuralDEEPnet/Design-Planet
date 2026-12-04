@@ -57,7 +57,7 @@ export const saveApiKey = (key: string): void => {
   }
 };
 
-export type ProviderId = 'openai' | 'gemini';
+export type ProviderId = 'openai' | 'gemini' | 'chatgpt';
 export interface AiSettings {
   provider: ProviderId;
   openaiKey: string;
@@ -83,7 +83,7 @@ export function loadAiSettings(env: { openaiKey?: string; geminiKey?: string } =
   const openaiKey = safeGet(OPENAI_KEY_KEY) || env.openaiKey || '';
   const geminiKey = loadApiKey() || env.geminiKey || '';
   const stored = safeGet(PROVIDER_KEY);
-  const provider: ProviderId = stored === 'gemini' || stored === 'openai' ? stored : openaiKey || !geminiKey ? 'openai' : 'gemini';
+  const provider: ProviderId = stored === 'gemini' || stored === 'openai' || stored === 'chatgpt' ? stored : openaiKey || !geminiKey ? 'openai' : 'gemini';
   return { provider, openaiKey, geminiKey };
 }
 

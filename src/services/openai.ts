@@ -77,7 +77,7 @@ export function readResponses(reply: ResponsesReply): { text: string; toolCalls:
   return { text, toolCalls };
 }
 
-function parseJson(text: string): unknown {
+export function parseJson(text: string): unknown {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   try {
     return JSON.parse(trimmed);

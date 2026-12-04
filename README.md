@@ -74,3 +74,36 @@ npm test           # vitest: audit engine, exporter, pipeline, studio orchestrat
 ## Privacy
 
 Briefs, generated copy and images go to Google's Gemini API under your key. Nothing else leaves the browser. The HTML audit runs entirely client-side.
+
+## Use your ChatGPT plan (AIrave Connect)
+
+OpenAI lets open-source, locally hosted apps use a ChatGPT **Go, Plus or Pro** plan through
+[Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart). AIrave Connect is a small, dependency-free
+Node helper that runs AIrave Studio on your own machine and handles that sign-in.
+
+```bash
+git clone -b airave-studio-v2 https://github.com/NeuralDEEPnet/design-planet
+cd design-planet
+npm ci
+npm run connect        # builds the UI and opens http://127.0.0.1:4317
+```
+
+Then open **Settings → ChatGPT plan → Continue with ChatGPT** and allow plan usage.
+
+How it works:
+
+- Sign-in uses OAuth with PKCE and dynamic client registration (`dynamic_agent_client`), a callback on
+  `http://127.0.0.1:1455/auth/callback`, and no client secret or API key. The ID token is verified against
+  OpenAI's JWKS (issuer, audience, expiry, nonce).
+- Tokens live only in a private file (`~/.config/airave-connect/credentials.json`, or `%APPDATA%\airave-connect`
+  on Windows, mode 0600), never in the browser. Refresh tokens rotate and refreshes are serialised.
+- Every model call goes to `POST /v1/responses` with `store: false` and `stream: true`; unsupported parameters
+  (`temperature`, `max_output_tokens`, …) are stripped. Structured output and tool calls are requested through
+  `instructions`, because plan usage does not document `json_schema` output.
+- Plan usage has **no image generation**. Add a Gemini (or OpenAI API) key in Settings and logos, heroes and
+  extra visuals use it, while all text runs on your ChatGPT plan.
+- The local API only answers AIrave Studio itself: requests from other websites or other host names are refused.
+- Plan limits surface as clear messages (`subscription_sharing_usage_limit_exceeded` → "plan usage limit reached").
+
+The hosted site (airave-studio.vercel.app) cannot use ChatGPT plans: OpenAI requires its partner interest form for
+remotely hosted apps. Google offers no equivalent for Google AI subscriptions, so Gemini needs an API key.

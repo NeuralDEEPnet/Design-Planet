@@ -1,6 +1,7 @@
 {
   "name": "airave-studio",
   "private": true,
+  "bin": { "airave-connect": "connect/airave-connect.mjs" },
   "version": "1.0.0",
   "description": "AIrave Studio: brief in, launch-ready brand, landing page and SEO kit out. Merges Design Planet, AIrave.Co UX and Cruise Control SEO.",
   "type": "module",
@@ -9,7 +10,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "connect": "vite build && node connect/airave-connect.mjs",
+    "connect:serve": "node connect/airave-connect.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.23.0",

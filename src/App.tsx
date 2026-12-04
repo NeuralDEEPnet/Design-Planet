@@ -31,6 +31,7 @@ import { AgentTerminal } from '@/components/AgentTerminal';
 import { CommandPalette, type Command } from '@/components/CommandPalette';
 import { MODELS as GEMINI_MODELS } from '@/services/gemini';
 import { OPENAI_MODELS } from '@/services/openai';
+import { detectConnect, connectSignOut, createChatGptPlanProvider, type ConnectStatus } from '@/services/chatgptPlan';
 
 const loadCyber = (): CyberLevel => {
   try {
@@ -99,6 +100,24 @@ export default function App() {
 
   const [cyber, setCyber] = useState<CyberLevel>(loadCyber);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [connect, setConnect] = useState<ConnectStatus | null>(null);
+  const refreshConnect = useCallback(() => detectConnect().then(setConnect), []);
+  useEffect(() => {
+    void refreshConnect();
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('chatgpt');
+    if (result) {
+      const messages: Record<string, string> = {
+        connected: 'Signed in with ChatGPT. The crew now runs on your ChatGPT plan.',
+        no_plan: 'Signed in, but plan usage was not allowed. Sign in again and allow it to use your plan.',
+        denied: 'ChatGPT sign-in was cancelled.',
+        error: `ChatGPT sign-in failed (${params.get('reason') ?? 'unknown'}). Try again.`,
+      };
+      setToast(messages[result] ?? messages.error);
+      if (result === 'connected') setAiSettings((s) => { const next = { ...s, provider: 'chatgpt' as const }; saveAiSettings(next); return next; });
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [refreshConnect]);
   const [terminalOpen, setTerminalOpen] = useState(false);
   useEffect(() => {
     try {
@@ -123,13 +142,20 @@ export default function App() {
 
   const ai: AiProvider | null = useMemo(() => {
     try {
-      const engine = aiSettings.provider === 'openai' ? `openai/${OPENAI_MODELS.text}` : `google/${GEMINI_MODELS.text}`;
-      const base = aiSettings.provider === 'openai' ? (aiSettings.openaiKey ? createOpenAiProvider(aiSettings.openaiKey) : null) : aiSettings.geminiKey ? createGeminiProvider(aiSettings.geminiKey) : null;
+      let engine = aiSettings.provider === 'openai' ? `openai/${OPENAI_MODELS.text}` : `google/${GEMINI_MODELS.text}`;
+      let base: AiProvider | null;
+      if (aiSettings.provider === 'chatgpt') {
+        const imageProvider = aiSettings.geminiKey ? createGeminiProvider(aiSettings.geminiKey) : aiSettings.openaiKey ? createOpenAiProvider(aiSettings.openaiKey) : null;
+        base = connect?.plan ? createChatGptPlanProvider({ imageProvider, model: connect.defaultModel }) : null;
+        engine = `chatgpt-plan/${connect?.defaultModel ?? 'auto'}`;
+      } else {
+        base = aiSettings.provider === 'openai' ? (aiSettings.openaiKey ? createOpenAiProvider(aiSettings.openaiKey) : null) : aiSettings.geminiKey ? createGeminiProvider(aiSettings.geminiKey) : null;
+      }
       return base ? withCrewLog(withCyberDial(base, cyber), engine) : null;
     } catch {
       return null;
     }
-  }, [aiSettings, cyber]);
+  }, [aiSettings, cyber, connect]);
   const hasKey = Boolean(ai);
 
   const commands: Command[] = useMemo(
@@ -398,7 +424,7 @@ export default function App() {
                 <StudioMark className="w-16 h-16 mx-auto float-y drop-shadow-[0_0_30px_rgba(0,240,255,.6)]" />
                 <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-line glass px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-muted">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 rave-pulse" aria-hidden="true" />
-                  {hasKey ? `Crew online · ${aiSettings.provider === 'openai' ? 'OpenAI' : 'Gemini'}` : 'Six agents · one brief'}
+                  {hasKey ? `Crew online · ${aiSettings.provider === 'chatgpt' ? 'ChatGPT plan' : aiSettings.provider === 'openai' ? 'OpenAI' : 'Gemini'}` : 'Six agents · one brief'}
                 </span>
                 <h2 className="mt-4 text-4xl md:text-6xl font-display font-black tracking-tight text-fg leading-[1.05] uppercase">
                   <span className="glitch" data-text="Brief in.">Brief in.</span> <span className="rave-gradient-text">Launch kit out.</span>
@@ -509,7 +535,7 @@ export default function App() {
         </div>
       </main>
 
-      {showSettings && <SettingsModal settings={aiSettings} onSave={(next) => { setAiSettings(next); saveAiSettings(next); }} onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsModal settings={aiSettings} onSave={(next) => { setAiSettings(next); saveAiSettings(next); }} onClose={() => setShowSettings(false)} connect={connect} onConnectSignOut={() => void connectSignOut().then(refreshConnect)} />}
       {confirmDelete && (
         <Modal
           title="Delete project"
